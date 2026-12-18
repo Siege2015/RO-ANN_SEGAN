@@ -1,0 +1,94 @@
+Chapter 6 RO-ANN - working model (canonical Table 9 basis)
+==========================================================
+Reproduces the horizon-sweep table exactly: MPPT COB £28.30k, N=504 £28.35k.
+This build INCLUDES the idle-availability fee (idle BESS charged C_min per
+interval), which is what puts the Ch6 baseline at £28.30k rather than £26.85k.
+
+FILES
+  ch6_roann.py    the model: build_tensors, run_mppt, run_supervisor,
+                  bess_cost, and all constants.
+  run_model.py    quick check: MPPT + one chosen horizon.
+  run_sweep.py    ONE COMMAND FOR EVERYTHING: full sweep (all 8 horizons) ->
+                  outputs/ch6_horizon_sweep_results.xlsx (Technical tab = Table 15,
+                  Economic tab = Table 16, Forecast validation tab = perfect
+                  foresight / ANN at every horizon, Forecast sweep tab = more
+                  metrics for both) + every Chapter 6 results figure
+  make_figures.py the Chapter 6 figures (300 dpi, 6.5 in wide, 10 pt text; insert in Word at 100%)
+  write_workbook.py  writes the results workbook in the Chapter 5 table layout (Technical and
+                  Economic tabs: dark-blue header, merged category cells, bold COB rows, footnote)
+  RUN_ALL.bat     one-click runner for Windows (same as: pip install -r requirements.txt, python run_sweep.py)
+  outputs/        created by the run: the workbook and all eight figures.
+  V4_Data_SG75_BESS100.csv   the input series (Time, Load, Solar, Wind) = what the plant sees.
+  forecasts/      Load/Solar/Wind_ANN_Predicted.csv: actual (col 1) and ANN prediction (col 2).
+
+RUN
+  Windows, one click: double-click RUN_ALL.bat (installs requirements, runs everything,
+  writes the workbook and all eight figures into outputs/).
+  Or from a terminal:
+  pip install numpy pandas openpyxl matplotlib
+  python run_model.py            # MPPT + N=504 (cost optimum) + case-study figures
+  python run_model.py 1008       # MPPT + a chosen horizon
+  python run_sweep.py            # ALL tables (xlsx) + ALL eight figures in outputs/
+                                 # (perfect foresight + ANN forecast, ~30-50 min)
+  python run_sweep.py --perfect-only   # perfect foresight only (~15-25 min, no dotted lines)
+
+EXPECTED (verified against Tables 15 and 16)
+  MPPT    COB 28.30k | below-10% 33.8% | BESS cost 1.84k | SG out 661.4 MWh
+  N=504   COB 28.35k | below-10%  3.7% | BESS cost 1.31k | SG out 668.4 MWh
+  Adjusted COB (degradation @ £50/MWh on below-10% throughput):
+          MPPT 28.41k | N=504 28.36k (-0.17% vs MPPT)
+  Forecast validation (N=48):  Perfect 28.57k / 34.1% | ANN 28.57k / 34.3%
+
+KEY CONSTANTS (top of ch6_roann.py)
+  SG_KW=75 (dispatch SETPOINT, not a rating; output peaks ~118 kW under droop)
+  BESS 100 kW / 300 kWh | DT=0.5 h | 17,520 steps = 1 year
+  C_MIN=5, C_UTIL_REF=20, C_BESS_REF=25  (BESS price = C_min + lambda, £5->£25)
+  K_DEG=0.002, BETA=6  (wear term: SoC-dependent shaping penalty on discharge
+                        below 50% SoC; NOT a monetised replacement cost)
+
+NOTES
+  * build_tensors takes ~80 s; the runs are fast after, except N=1008 and
+    N=1344 whose backward DP is long (a few minutes each).
+  * BESS sign convention in outputs: + discharge / - charge.
+  * The idle-availability fee is deliberate: it gives the DP a non-flat value
+    function so the supervisor can preserve SoC. It also means this chapter's
+    MPPT COB (28.30k) sits above the Ch4/Ch5 basis (26.99k), which do not
+    charge it - the cost model is refined in Ch6, not the physics.
+  * Two supervisors are run at every horizon:
+      Perfect      plans on the HOMER Pro series themselves (Tables 15 and 16)
+      ANN          plans on the ANN forecasts, plant settles on the HOMER Pro series
+    The realised cost, frequency and SoC are always those of the actual series.
+    The forecast day-ahead load maximum sets the BESS price the supervisor plans with.
+
+FIGURES (all written to outputs/ by run_sweep.py; 300 dpi, 6.5 in wide, 10 pt)
+  Section 6.7 - effect of horizon
+  (solid = RO-ANN with perfect foresight, dashed = MPPT; in the forecast figures dotted = ANN forecast)
+  Effect of horizon (perfect foresight only):
+  (Multi-panel figures carry panel letters (a), (b), (c) ... in the panel titles, left to right then top to bottom.)
+  Fig_horizon_technical.png           3x2: frequency limits, BESS throughput, curtailment, SG output, mean SoC, time below 10% SoC
+  Fig_horizon_economic.png            3x2: COB, COB vs MPPT, SG fuel, BESS cost, curtailment cost, discharge below 10% SoC
+  Sensitivity to forecast (same panels, ANN forecast as dotted line; not written with --perfect-only):
+  Fig_forecast_sensitivity_technical.png
+  Fig_forecast_sensitivity_economic.png
+  Fig_frequency_duration_all_horizons.png  yearly frequency duration curve, MPPT and every horizon from one day to four weeks
+  Fig_horizon_effect.png              3 panels: COB operating and adjusted (full width), time below 10% SoC, mean SoC
+  Section 6.6 - case-study week (days 1-7, 1.5-week horizon, N=504)
+  Fig_case_week_imbalance_price_soc.png net power imbalance, BESS price, state of charge
+  Fig_case_week_dispatch.png          marginal cost, RES output and curtailment, BESS dispatch
+  Fig_case_week_withheld_freq_sg.png  discharge withheld, grid frequency, SG output
+  Fig_frequency_duration_1.5_weeks.png frequency duration curve over the year, MPPT vs 1.5 weeks
+  (python run_model.py N draws the case-study figures for any chosen N)
+
+WORKBOOK LAYOUT (outputs/ch6_horizon_sweep_results.xlsx) - same format as Table5_AFRC_vs_MPPT.xlsx
+  Technical   Energy Not Supplied | Synchronous Generation | BESS Throughput | Supervisor Action |
+              State of Charge (incl. discharge below 10% SoC) | Frequency Limits
+  Economic    Curtailment Cost | Cost of Balancing (SG fuel, BESS, Total COB, vs MPPT,
+              degradation @ £50/MWh, Adjusted COB, vs MPPT adjusted)
+  Forecast validation   MPPT, then perfect foresight vs ANN forecast at every horizon
+  Forecast sweep        all metrics, both supervisors, every horizon (the dotted lines in the figures)
+  Values are stored to 3 dp; the thesis tables round them further.
+
+TABLE ROW ORDER
+  Technical tab follows the thesis text: curtailed energy -> SG output -> BESS throughput ->
+  supervisor action -> state of charge -> frequency limits.
+  "Time railed" = SoC within 0.01% of empty or full.

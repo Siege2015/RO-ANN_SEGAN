@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it as below."
+title: "RO-ANN: Rolling-Horizon ANN Supervisory Control for Microgrid Frequency, Cost of Balancing and Battery Health"
+type: software
+authors:
+  - family-names: Shobayo
+    given-names: Laolu Obafemi
+    affiliation: University of Bradford
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-18"
+preferred-citation:
+  type: thesis
+  title: "Tertiary Frequency Control Accounting for Cost of Balancing and Battery Health in Renewable-Dominated Microgrids using Setpoint, Adaptive and Predictive Approaches"
+  authors:
+    - family-names: Shobayo
+      given-names: Laolu Obafemi
+  institution:
+    name: University of Bradford
+  thesis-type: PhD
+  year: 2026
